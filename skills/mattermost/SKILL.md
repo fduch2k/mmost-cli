@@ -271,6 +271,7 @@ Each change is `{event, post_id, user_id, root_id, create_at, update_at, message
 - **No mentions command** — use `get-me` to get username, then `search-posts --terms "@username"`
 - **No time filters on search** — `search-posts` has no `--since`; use its date modifiers (`after:`, `before:`, `on:`). For change monitoring use `watch-posts`
 - **`watch-posts` polls, it does not push** — latency is one `--interval`; there is no websocket mode
+- **Long `watch-posts` windows are partial for edits** — over 1000 changes (e.g. `--since -60d` on a busy channel) the response has `"partial": true`: every `created` post is there, but edits and deletions beyond the server cap may be missing. Over 20 000 posts the command fails — narrow `--since`
 - **`watch-posts` cannot say why an `updated` fired** — reaction, pin and reply-count bumps are indistinguishable over REST
 - **Scheduled posts need server support** — see "Scheduled messages"; without the Loop plugin or the upstream API the commands 404
 - **No admin view of others' scheduled messages** — the Loop plugin exposes it only to `system_admin`, and the CLI does not use it

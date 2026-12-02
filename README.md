@@ -197,6 +197,13 @@ Cursors from the server are taken verbatim and never checked against the clock.
   linked by `original_id`). Those are dropped, so one edit is one `edited` event, not an edit plus a
   phantom deletion. A delete of a twice-edited post arrives as three records and is reported once.
 - **Polling, not push.** Latency is one `--interval` (default 15s). There is no websocket mode.
+- **Long windows are read in full, but edits and deletions only partly.** The server answers a
+  `since` request with at most 1000 rows, silently, and a capped answer sets its last-post-time cache
+  too early, so the next `since` request comes back empty until somebody posts. When a window hits
+  the cap (`--since -60d` on a busy channel), the posts created in it are read page by page instead,
+  so `created` is complete, and the window is marked `"partial": true`: edits and deletions of posts
+  beyond the cap may be missing. More than 20 000 posts in one window is refused with an error —
+  narrow `--since`.
 - **Transient failures are retried** — five consecutive failures abort. Retry notices go to stderr so
   stdout stays parseable.
 - `--follow` is JSON-only and rejects `--human`.
