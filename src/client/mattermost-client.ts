@@ -40,11 +40,39 @@ export type SchedulerBackend = 'loop-plugin' | 'server';
  */
 const WATCH_BASELINE_PER_PAGE = 60;
 
+/**
+ * Rows the server returns at most for `GET /channels/{id}/posts?since=`
+ *
+ * The cap is silent: no `has_next`, no marker, and the rows kept are not the oldest
+ * by `update_at`, so the highest `update_at` among them is not a safe cursor. A
+ * capped answer also poisons the server's per-channel last-post-time cache with that
+ * too-early timestamp: every later `since` request past it comes back empty until a
+ * new post invalidates the cache. Both were seen live — 60 days of a busy channel
+ * came back as 893 posts out of 4125, and the next window as 0
+ */
+export const SINCE_WINDOW_CAP = 1000;
+
+/** Page size for reading a capped window's created posts through `GET /channels/{id}/posts` */
+export const HISTORY_PAGE_SIZE = 200;
+
+/**
+ * Pages one capped window may read before it is refused
+ * 100 x 200 posts covers months of a busy channel; past that an explicit error beats a
+ * silently cut window
+ */
+export const MAX_HISTORY_PAGES = 100;
+
 export type PostChangeWindow = {
   channel_id: string;
   root_id?: string;
   cursor: string;
   baseline?: boolean;
+  /**
+   * Set when the window was larger than the server's `since` cap. Created posts are
+   * still complete — they are read page by page — but edits and deletions beyond the
+   * cap cannot be recovered over REST and may be missing
+   */
+  partial?: boolean;
   changes: (Omit<PostChange, 'create_at' | 'update_at'> & { create_at: Date; update_at: Date })[];
 };
 
@@ -324,8 +352,8 @@ export class MattermostClient {
     }
 
     const excludeUserId = includeSelf ? undefined : await this.myUserId();
-    const window = await this.client.getPostsSince(target.channelId, sinceParam(cursor));
-    const detected = detectChanges(Object.values(window.posts), cursor, {
+    const { posts, partial } = await this.readWindowPosts(target.channelId, sinceParam(cursor));
+    const detected = detectChanges(posts, cursor, {
       rootId: target.rootId,
       excludeUserId,
       events,
@@ -333,6 +361,7 @@ export class MattermostClient {
     return {
       ...scope,
       cursor: formatCursor(detected.cursor),
+      ...(partial ? { partial: true } : {}),
       changes: detected.changes.map(change => this.convertChange(change)),
     };
   }
@@ -352,8 +381,54 @@ export class MattermostClient {
     if (!visible.ts) {
       return visible;
     }
-    const window = await this.client.getPostsSince(channelId, sinceParam(visible));
-    return detectChanges(Object.values(window.posts), visible).cursor;
+    const { posts } = await this.readWindowPosts(channelId, sinceParam(visible));
+    return detectChanges(posts, visible).cursor;
+  }
+
+  /**
+   * Every post changed after `since` that REST can show
+   *
+   * A window under the server cap is served whole by one `since` request. A capped
+   * one cannot be continued through `since` (see SINCE_WINDOW_CAP: the follow-up
+   * comes back empty), so the posts created in the window are read instead through
+   * the plain channel pages, newest first, which are neither capped nor cached. The
+   * page edge is computed over `order` only: `posts` also carries the roots of threads
+   * replied to on the page, and those can be months older
+   */
+  private async readWindowPosts(
+    channelId: string,
+    since: number,
+  ): Promise<{ posts: Post[]; partial: boolean }> {
+    const window = await this.client.getPostsSince(channelId, since);
+    const sincePosts = Object.values(window.posts ?? {});
+    if (sincePosts.filter(post => post.update_at > since).length < SINCE_WINDOW_CAP) {
+      return { posts: sincePosts, partial: false };
+    }
+
+    const merged = new Map<string, Post>();
+    const keep = (post: Post) => {
+      const known = merged.get(post.id);
+      if (!known || post.update_at >= known.update_at) {
+        merged.set(post.id, post);
+      }
+    };
+    sincePosts.forEach(keep);
+
+    for (let page = 0; page < MAX_HISTORY_PAGES; page += 1) {
+      const list = await this.client.getPosts(channelId, page, HISTORY_PAGE_SIZE);
+      const order = list.order ?? [];
+      const onPage = order
+        .map(id => list.posts?.[id])
+        .filter((post): post is Post => Boolean(post));
+      onPage.filter(post => post.create_at > since).forEach(keep);
+      if (order.length < HISTORY_PAGE_SIZE || onPage.some(post => post.create_at <= since)) {
+        return { posts: [...merged.values()], partial: true };
+      }
+    }
+    throw new Error(
+      `More than ${MAX_HISTORY_PAGES * HISTORY_PAGE_SIZE} posts in channel ${channelId} since ` +
+        `${new Date(since).toISOString()}; narrow --since`,
+    );
   }
 
   /**
