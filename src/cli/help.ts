@@ -21,6 +21,12 @@ const ENV_REQUIREMENTS = [
     required: false,
     description: 'Mattermost team name (used when team ID is absent)',
   },
+  {
+    name: 'MMOST_ENV_FILE',
+    required: false,
+    description:
+      'Settings file with KEY=value lines, read for any MATTERMOST_* variable missing from the environment (default: ${XDG_CONFIG_HOME:-~/.config}/mmost/.env)',
+  },
 ];
 
 export function getHelpJson(commandName?: string) {
@@ -101,6 +107,7 @@ export function getHelpText(commandName?: string): string {
     '',
     'Environment:',
     '  MATTERMOST_URL, MATTERMOST_TOKEN, and one of MATTERMOST_TEAM_ID or MATTERMOST_TEAM_NAME',
+    '  Missing ones are read from ${XDG_CONFIG_HOME:-~/.config}/mmost/.env (or $MMOST_ENV_FILE)',
     '',
     'Human-readable mode:',
     '  mmost help --human',

@@ -16,7 +16,8 @@ npx @fduch2k/mmost-cli --help
 
 ## Configuration
 
-Set environment variables before running commands:
+`mmost` reads four settings. Set them as environment variables, or put them in a settings file (see
+below):
 
 | Variable Name          | Description                      | Required |
 | ---------------------- | -------------------------------- | -------- |
@@ -26,6 +27,25 @@ Set environment variables before running commands:
 | `MATTERMOST_TEAM_NAME` | Mattermost team name             | No\*     |
 
 \* Provide at least one of `MATTERMOST_TEAM_ID` or `MATTERMOST_TEAM_NAME`.
+
+### Settings file
+
+When a variable is not set in the environment, `mmost` looks it up in a settings file:
+
+- the file named by `MMOST_ENV_FILE`, if set;
+- otherwise `${XDG_CONFIG_HOME:-~/.config}/mmost/.env`.
+
+```dotenv
+# ~/.config/mmost/.env
+MATTERMOST_URL=https://mattermost.example.com
+MATTERMOST_TOKEN=your-personal-access-token
+MATTERMOST_TEAM_NAME=your-team
+```
+
+The file holds `KEY=value` lines; `export ` prefixes, single or double quotes and `#` comments are
+allowed. Other variables in the file are ignored, so an existing `.env` shared with other tools works
+too. Environment variables win over the file, one variable at a time. A missing file is not an error.
+Keep the file private (`chmod 600`): it holds your token.
 
 ## Usage
 
