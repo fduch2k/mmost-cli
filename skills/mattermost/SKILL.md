@@ -34,6 +34,17 @@ Configure environment variables:
 | `MATTERMOST_TEAM_ID`   | Team ID                    | One of ID or Name |
 | `MATTERMOST_TEAM_NAME` | Team name                  | One of ID or Name |
 
+If the variables are not in the environment, `mmost` reads them from a settings file — no need to
+look for tokens or ask the user first:
+
+- `$MMOST_ENV_FILE`, if set;
+- otherwise `${XDG_CONFIG_HOME:-~/.config}/mmost/.env` (`KEY=value` lines, `export ` and quotes
+  allowed, other variables ignored).
+
+Environment variables win over the file. If neither has the settings, `mmost` exits with an error
+that names the checked file path; pass that on to the user rather than searching for credentials.
+Never print the file's contents.
+
 ## How to use
 
 Run `mmost --help` for the full command list and `mmost help <command>` for details on any command. The CLI has 24 commands:
