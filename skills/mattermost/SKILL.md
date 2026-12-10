@@ -108,6 +108,17 @@ Posts return raw Mattermost API objects. Key navigation fields:
 | `type`        | Channel type: `O` (public), `P` (private), `D` (DM), `G` (group DM) |
 | `username`    | On user profiles — the human-readable username                      |
 
+Response shapes differ by command — check before parsing:
+
+| Command                  | Top level                                                                              |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| `get-posts-thread`       | object: `order` (post IDs, list), `posts` (**object keyed by post ID**), `has_next`, … |
+| `get-posts`, `get-users` | list of objects                                                                        |
+
+Timestamps (`create_at`, `update_at`, `edit_at`, `delete_at`) are ISO-8601 strings
+(`"2026-12-08T13:54:40.100Z"`), empty string when unset — not epoch milliseconds as in the raw
+Mattermost API. Compare them as strings or parse them as dates.
+
 ## Command Reference (exact syntax)
 
 ⚠️ **Use ONLY these flags. Do NOT invent flags like `--post-id` for commands that use `--root-id`.**
