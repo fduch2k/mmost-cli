@@ -259,7 +259,9 @@ mmost watch-posts --root-id <root> --since "$CUR" --wait --timeout 30m
 mmost watch-posts --channel-id <id> --since "$CUR" --follow --interval 30s
 ```
 
-Each change is `{event, post_id, user_id, root_id, create_at, update_at, message}`.
+Each change is `{event, post_id, user_id, root_id, create_at, update_at, message, type}`.
+`type` is empty for a written message and `system_*` for a server notice (someone joined, was
+added, left): filter notices by `type`, their `message` is localised.
 
 | Event     | Meaning                                                                                                                                                           |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

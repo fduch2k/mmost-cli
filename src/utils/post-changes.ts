@@ -39,6 +39,12 @@ export type PostChange = {
   update_at: number;
   /** Empty for a deleted post — the server blanks the message on deletion */
   message: string;
+  /**
+   * Post type as the server stores it: empty for a message a person or a bot wrote,
+   * `system_*` for a server notice (`system_join_channel`, `system_add_to_channel`, …).
+   * The notice text is localised, so the type is the stable way to tell them apart
+   */
+  type: string;
 };
 
 const CURSOR_PATTERN = /^(\d+):([A-Za-z0-9,]*)$/;
@@ -177,6 +183,7 @@ export function detectChanges(
       create_at: post.create_at,
       update_at: post.update_at,
       message: post.message,
+      type: post.type ?? '',
     }));
 
   return { changes, cursor: advance(fresh, cursor) };
