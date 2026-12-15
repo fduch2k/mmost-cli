@@ -108,6 +108,26 @@ describe('detectChanges', () => {
     expect(changes).toMatchObject([{ event: 'created', post_id: 'new' }]);
   });
 
+  it('reports the post type, so a server notice is told apart from a written message', () => {
+    const { changes } = detectChanges(
+      [
+        post({ id: 'said', create_at: 3000, update_at: 3000 }),
+        post({
+          id: 'added',
+          create_at: 3001,
+          update_at: 3001,
+          type: 'system_add_to_channel',
+          message: 'ivan.petrov добавлен(а) в канал пользователем anna.smirnova.',
+        }),
+      ],
+      cursor,
+    );
+    expect(changes.map(c => [c.post_id, c.type])).toEqual([
+      ['said', ''],
+      ['added', 'system_add_to_channel'],
+    ]);
+  });
+
   it('reports an older post that was edited', () => {
     const edited = post({ id: 'old', create_at: 500, update_at: 3000, edit_at: 3000 });
     const { changes } = detectChanges([edited], cursor);

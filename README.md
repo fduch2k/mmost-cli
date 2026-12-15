@@ -164,9 +164,14 @@ Each change looks like:
   "root_id": "ytpyrikuz7f67nqk5rnysuqbuo",
   "create_at": "2026-09-04T12:47:52.316Z",
   "update_at": "2026-09-04T12:47:52.316Z",
-  "message": "follow line 1"
+  "message": "follow line 1",
+  "type": ""
 }
 ```
+
+`type` is empty for a message a person or a bot wrote and `system_*` for a server notice
+(`system_join_channel`, `system_add_to_channel`, `system_leave_channel`, …). The notice text
+is localised, so filter notices by `type`, not by `message`.
 
 | Event     | Meaning                                                                                                                                                                     |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
